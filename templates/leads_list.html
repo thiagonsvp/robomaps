@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <h1>Leads: {{ search.niche }} em {{ search.city }}</h1>
+    <div>
+        <a href="/export/csv/{{ search.id }}" class="btn" style="background-color: #f59e0b;">Exportar CSV</a>
+        <a href="/export/xlsx/{{ search.id }}" class="btn" style="background-color: #10b981;">Excel</a>
+        <a href="/export/pdf/{{ search.id }}" class="btn" style="background-color: #ef4444;">PDF</a>
+        <a href="/history" class="btn" style="background-color: #64748b;">Voltar</a>
+    </div>
+</div>
+
+<div class="card">
+    <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <input type="text" id="realTimeSearch" placeholder="Busca em tempo real (digite para filtrar)..."
+            style="margin: 0; flex: 1;">
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th style="width: 80px;">Nota</th>
+                <th>Telefone (Celular)</th>
+                <th>Endereço</th>
+                <th>Canais / Links</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lead in leads %}
+            <tr>
+                <td><strong>{{ lead.name }}</strong></td>
+                <td>
+                    {% if lead.rating and lead.rating != 'N/A' %}
+                    <span style="color: #f59e0b; font-weight: 600;">⭐ {{ lead.rating }}</span>
+                    {% else %}
+                    <span style="color: #64748b;">-</span>
+                    {% endif %}
+                </td>
+                <td style="white-space: nowrap; font-weight: 500;">{{ lead.phone }}</td>
+                <td style="font-size: 0.8rem; color: var(--text-muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                    title="{{ lead.address }}">
+                    {{ lead.address }}
+                </td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        {% if lead.wa_link %}
+                        <a href="{{ lead.wa_link }}" target="_blank" class="btn"
+                            style="background-color: #059669; padding: 4px 10px; font-size: 0.75rem;"
+                            title="WhatsApp">WA</a>
+                        {% endif %}
+
+                        {% if lead.maps_link %}
+                        <a href="{{ lead.maps_link }}" target="_blank" class="btn"
+                            style="background-color: #3b82f6; padding: 4px 10px; font-size: 0.75rem;"
+                            title="Google Maps">Maps</a>
+                        {% endif %}
+
+                        {% if lead.site_url %}
+                        <a href="{{ lead.site_url }}" target="_blank" class="btn"
+                            style="background-color: #6366f1; padding: 4px 10px; font-size: 0.75rem;"
+                            title="Website">Site</a>
+                        {% endif %}
+
+                        {% if lead.insta_url %}
+                        <a href="{{ lead.insta_url }}" target="_blank" class="btn"
+                            style="background-color: #d946ef; padding: 4px 10px; font-size: 0.75rem;"
+                            title="Instagram">Insta</a>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    document.getElementById('realTimeSearch').addEventListener('keyup', function () {
+        const query = this.value.toLowerCase();
+        const rows = document.querySelectorAll('tbody tr');
+
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            if (text.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+</script>
+{% endblock %}

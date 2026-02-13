@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Nova Busca de Prospecção</h1>
+
+<div class="card" style="max-width: 600px;">
+    <form action="/search" method="post">
+        <label for="city">Cidade / Região</label>
+        <input type="text" id="city" name="city" placeholder="Ex: Barra da Tijuca, RJ" required>
+
+        <label for="niche">Nicho / Segmento</label>
+        <input type="text" id="niche" name="niche" placeholder="Ex: Clínicas de Estética" required>
+
+        <button type="submit" class="btn">🚀 Iniciar Robô</button>
+    </form>
+    <p style="margin-top: 10px; color: var(--text-muted); font-size: 0.9em;">
+        O robô rodará em segundo plano. Você será redirecionado para o histórico e poderá acompanhar o status.
+    </p>
+</div>
+{% endblock %}

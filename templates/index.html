@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Dashboard</h1>
+
+<div class="card">
+    <h3>Resumo Geral</h3>
+    <p>Total de Leads Capturados: <strong>{{ total_leads }}</strong></p>
+</div>
+
+<div class="card">
+    <h3>Desempenho por Nicho</h3>
+    <canvas id="nicheChart" width="400" height="150"></canvas>
+</div>
+
+<div class="card">
+    <h3>Últimas Buscas</h3>
+    {% if recent_searches %}
+    <table>
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Nicho</th>
+                <th>Cidade</th>
+                <th>Status</th>
+                <th>Leads</th>
+                <th>Ação</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for search in recent_searches %}
+            <tr>
+                <td>{{ search.date.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td>{{ search.niche }}</td>
+                <td>{{ search.city }}</td>
+                <td>{{ search.status }}</td>
+                <td>{{ search.leads_count }}</td>
+                <td><a href="/leads/{{ search.id }}" class="btn" style="padding: 5px 10px; font-size: 0.8em;">Ver
+                        Leads</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>Nenhuma busca recente.</p>
+    <a href="/search" class="btn">Iniciar Primeira Busca</a>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const ctx = document.getElementById('nicheChart').getContext('2d');
+    const nicheChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ search_labels | tojson }},
+    datasets: [{
+        label: 'Novos Leads',
+        data: {{ search_data | tojson }},
+        backgroundColor: '#3b82f6',
+        borderColor: '#60a5fa',
+        borderWidth: 1,
+        borderRadius: 4
+                }]
+            },
+    options: {
+        plugins: {
+            legend: {
+                labels: { color: '#f8fafc' }
+            }
+        },
+        scales: {
+            x: {
+                grid: { color: '#334155' },
+                ticks: { color: '#94a3b8' }
+            },
+            y: {
+                beginAtZero: true,
+                    grid: { color: '#334155' },
+                ticks: { color: '#94a3b8' }
+            }
+        }
+    }
+        });
+</script>
+{% endblock %}

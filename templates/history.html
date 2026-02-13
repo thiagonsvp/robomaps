@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Histórico de Buscas</h1>
+
+<div class="card">
+    <form action="/delete_searches" method="post" id="deleteForm">
+        <div style="margin-bottom: 15px;">
+            <button type="submit" class="btn" style="background-color: #ef4444;"
+                onclick="return confirm('Tem certeza que deseja excluir os itens selecionados?');">Excluir
+                Selecionados</button>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 40px;"><input type="checkbox" onclick="toggleAll(this)"></th>
+                    <th>Data</th>
+                    <th>Nicho</th>
+                    <th>Cidade</th>
+                    <th>Status</th>
+                    <th>Leads</th>
+                    <th>Ação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for search in searches %}
+                <tr>
+                    <td><input type="checkbox" name="search_ids" value="{{ search.id }}"></td>
+                    <td>{{ search.date.strftime('%d/%m/%Y %H:%M') }}</td>
+                    <td>{{ search.niche }}</td>
+                    <td>{{ search.city }}</td>
+                    <td>
+                        {% if search.status == 'Concluído' %}
+                        <span style="color: #10b981; font-weight: 600;">{{ search.status }}</span>
+                        {% elif search.status == 'Em Andamento' %}
+                        <span style="color: #f59e0b; font-weight: 600;">{{ search.status }}</span>
+                        {% else %}
+                        <span style="color: #ef4444; font-weight: 600;">{{ search.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ search.leads_count }}</td>
+                    <td><a href="/leads/{{ search.id }}" class="btn" style="padding: 5px 10px; font-size: 0.8em;">Ver
+                            Leads</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </form>
+</div>
+
+<script>
+    function toggleAll(source) {
+        checkboxes = document.getElementsByName('search_ids');
+        for (var i = 0, n = checkboxes.length; i < n; i++) {
+            checkboxes[i].checked = source.checked;
+        }
+    }
+</script>
+{% endblock %}
