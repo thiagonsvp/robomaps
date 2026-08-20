@@ -1,86 +1,146 @@
 {% extends 'base.html' %}
+{% block title %}Dashboard • RoboMaps{% endblock %}
 
 {% block content %}
-<h1>Dashboard</h1>
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Visão geral</p>
+        <h1>Dashboard</h1>
+        <p class="page-subtitle">Acompanhe o desempenho das suas buscas e o crescimento da base de oportunidades.</p>
+    </div>
+    <a href="/search" class="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg>
+        Iniciar nova busca
+    </a>
+</section>
 
-<div class="card">
-    <h3>Resumo Geral</h3>
-    <p>Total de Leads Capturados: <strong>{{ total_leads }}</strong></p>
-</div>
+<section class="stats-grid">
+    <article class="card stat-card">
+        <div class="stat-top">
+            <span class="stat-label">Leads capturados</span>
+            <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ total_leads }}</div>
+        <div class="stat-caption">Contatos válidos na base local</div>
+    </article>
+    <article class="card stat-card" style="--stat-color: var(--success); --stat-bg: rgba(54,211,153,.1); --stat-glow: rgba(54,211,153,.08);">
+        <div class="stat-top">
+            <span class="stat-label">Buscas concluídas</span>
+            <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 6 9 17l-5-5"/></svg>
+            </span>
+        </div>
+        <div class="stat-value">{{ completed_searches }}</div>
+        <div class="stat-caption">de {{ total_searches }} busca{{ 's' if total_searches != 1 else '' }} realizada{{ 's' if total_searches != 1 else '' }}</div>
+    </article>
+    <article class="card stat-card" style="--stat-color: var(--warning); --stat-bg: rgba(249,184,75,.1); --stat-glow: rgba(249,184,75,.08);">
+        <div class="stat-top">
+            <span class="stat-label">Última coleta</span>
+            <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+        </div>
+        {% if latest_search %}
+        <div class="stat-value" style="font-size: 19px; margin-top: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ latest_search.niche }}</div>
+        <div class="stat-caption">{{ latest_search.city }} • {{ latest_search.date.strftime('%d/%m às %H:%M') }}</div>
+        {% else %}
+        <div class="stat-value">—</div>
+        <div class="stat-caption">Nenhuma coleta realizada</div>
+        {% endif %}
+    </article>
+</section>
 
-<div class="card">
-    <h3>Desempenho por Nicho</h3>
-    <canvas id="nicheChart" width="400" height="150"></canvas>
-</div>
+<section class="dashboard-grid">
+    <article class="card">
+        <div class="card-header">
+            <div><h2>Leads por nicho</h2><p>Distribuição acumulada das oportunidades encontradas</p></div>
+            <span class="badge badge-neutral">Top 8</span>
+        </div>
+        <div class="card-body">
+            {% if search_labels %}
+            <div class="chart-wrap"><canvas id="nicheChart"></canvas></div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></div>
+                <h3>O gráfico aparecerá aqui</h3><p>Faça sua primeira busca para começar a acompanhar o desempenho por nicho.</p>
+            </div>
+            {% endif %}
+        </div>
+    </article>
 
-<div class="card">
-    <h3>Últimas Buscas</h3>
-    {% if recent_searches %}
-    <table>
-        <thead>
-            <tr>
-                <th>Data</th>
-                <th>Nicho</th>
-                <th>Cidade</th>
-                <th>Status</th>
-                <th>Leads</th>
-                <th>Ação</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for search in recent_searches %}
-            <tr>
-                <td>{{ search.date.strftime('%d/%m/%Y %H:%M') }}</td>
-                <td>{{ search.niche }}</td>
-                <td>{{ search.city }}</td>
-                <td>{{ search.status }}</td>
-                <td>{{ search.leads_count }}</td>
-                <td><a href="/leads/{{ search.id }}" class="btn" style="padding: 5px 10px; font-size: 0.8em;">Ver
-                        Leads</a></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}
-    <p>Nenhuma busca recente.</p>
-    <a href="/search" class="btn">Iniciar Primeira Busca</a>
-    {% endif %}
-</div>
+    <article class="card table-card">
+        <div class="card-header">
+            <div><h2>Atividade recente</h2><p>Últimas buscas executadas</p></div>
+            <a href="/history" class="btn btn-secondary btn-sm">Ver todas</a>
+        </div>
+        {% if recent_searches %}
+        <div class="table-scroll">
+            <table>
+                <tbody>
+                    {% for search in recent_searches[:6] %}
+                    <tr>
+                        <td>
+                            <div class="primary-cell truncate">{{ search.niche }}</div>
+                            <div class="muted-cell" style="font-size: 11px; margin-top: 5px;">{{ search.city }} • {{ search.date.strftime('%d/%m') }}</div>
+                        </td>
+                        <td style="text-align: right;">
+                            <div class="primary-cell">{{ search.leads_count }}</div>
+                            <div class="muted-cell" style="font-size: 10px; margin-top: 5px;">leads</div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><h3>Nenhuma atividade</h3><p>As buscas mais recentes serão exibidas neste espaço.</p></div>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% block scripts %}
+{% if search_labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
 <script>
-    const ctx = document.getElementById('nicheChart').getContext('2d');
-    const nicheChart = new Chart(ctx, {
+    const ctx = document.getElementById('nicheChart');
+    new Chart(ctx, {
         type: 'bar',
         data: {
             labels: {{ search_labels | tojson }},
-    datasets: [{
-        label: 'Novos Leads',
-        data: {{ search_data | tojson }},
-        backgroundColor: '#3b82f6',
-        borderColor: '#60a5fa',
-        borderWidth: 1,
-        borderRadius: 4
-                }]
-            },
-    options: {
-        plugins: {
-            legend: {
-                labels: { color: '#f8fafc' }
-            }
+            datasets: [{
+                data: {{ search_data | tojson }},
+                backgroundColor: 'rgba(91, 140, 255, .78)',
+                hoverBackgroundColor: '#6d9aff',
+                borderRadius: 7,
+                borderSkipped: false,
+                maxBarThickness: 46
+            }]
         },
-        scales: {
-            x: {
-                grid: { color: '#334155' },
-                ticks: { color: '#94a3b8' }
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#07111f',
+                    titleColor: '#f4f7fb',
+                    bodyColor: '#aebed0',
+                    padding: 12,
+                    cornerRadius: 10,
+                    displayColors: false,
+                    callbacks: { label: context => `${context.raw} leads` }
+                }
             },
-            y: {
-                beginAtZero: true,
-                    grid: { color: '#334155' },
-                ticks: { color: '#94a3b8' }
+            scales: {
+                x: { grid: { display: false }, border: { display: false }, ticks: { color: '#7d90a8', font: { size: 11 }, maxRotation: 0, minRotation: 0 } },
+                y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(148,163,184,.09)' }, ticks: { color: '#667b94', precision: 0, padding: 8 } }
             }
         }
-    }
-        });
+    });
 </script>
+{% endif %}
 {% endblock %}

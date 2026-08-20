@@ -1,60 +1,103 @@
 {% extends 'base.html' %}
+{% block title %}Histórico • RoboMaps{% endblock %}
 
 {% block content %}
-<h1>Histórico de Buscas</h1>
+<section class="page-header">
+    <div>
+        <p class="eyebrow">Operações</p>
+        <h1>Histórico de buscas</h1>
+        <p class="page-subtitle">Consulte as coletas realizadas, acompanhe o processamento e acesse os leads encontrados.</p>
+    </div>
+    <a href="/search" class="btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        Nova busca
+    </a>
+</section>
 
-<div class="card">
+<article class="card table-card">
     <form action="/delete_searches" method="post" id="deleteForm">
-        <div style="margin-bottom: 15px;">
-            <button type="submit" class="btn" style="background-color: #ef4444;"
-                onclick="return confirm('Tem certeza que deseja excluir os itens selecionados?');">Excluir
-                Selecionados</button>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="card-header">
+            <div><h2>Coletas realizadas</h2><p>{{ searches|length }} registro{{ 's' if searches|length != 1 else '' }} no banco local</p></div>
+            {% if searches %}
+            <button type="submit" id="deleteButton" class="btn btn-danger btn-sm" disabled onclick="return confirm('Excluir as buscas selecionadas e todos os seus leads?');">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"/></svg>
+                Excluir selecionados
+            </button>
+            {% endif %}
         </div>
 
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 40px;"><input type="checkbox" onclick="toggleAll(this)"></th>
-                    <th>Data</th>
-                    <th>Nicho</th>
-                    <th>Cidade</th>
-                    <th>Status</th>
-                    <th>Leads</th>
-                    <th>Ação</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for search in searches %}
-                <tr>
-                    <td><input type="checkbox" name="search_ids" value="{{ search.id }}"></td>
-                    <td>{{ search.date.strftime('%d/%m/%Y %H:%M') }}</td>
-                    <td>{{ search.niche }}</td>
-                    <td>{{ search.city }}</td>
-                    <td>
-                        {% if search.status == 'Concluído' %}
-                        <span style="color: #10b981; font-weight: 600;">{{ search.status }}</span>
-                        {% elif search.status == 'Em Andamento' %}
-                        <span style="color: #f59e0b; font-weight: 600;">{{ search.status }}</span>
-                        {% else %}
-                        <span style="color: #ef4444; font-weight: 600;">{{ search.status }}</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ search.leads_count }}</td>
-                    <td><a href="/leads/{{ search.id }}" class="btn" style="padding: 5px 10px; font-size: 0.8em;">Ver
-                            Leads</a></td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        {% if searches %}
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 44px;"><input type="checkbox" id="selectAll" aria-label="Selecionar todas"></th>
+                        <th>Busca</th>
+                        <th>Localização</th>
+                        <th>Data</th>
+                        <th>Status</th>
+                        <th>Leads</th>
+                        <th style="text-align: right;">Ação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for search in searches %}
+                    <tr>
+                        <td><input type="checkbox" class="row-check" name="search_ids" value="{{ search.id }}" aria-label="Selecionar {{ search.niche }}"></td>
+                        <td class="primary-cell">{{ search.niche }}</td>
+                        <td class="muted-cell">{{ search.city }}</td>
+                        <td>
+                            <span>{{ search.date.strftime('%d/%m/%Y') }}</span>
+                            <span class="muted-cell" style="display: block; font-size: 11px; margin-top: 4px;">{{ search.date.strftime('%H:%M') }}</span>
+                        </td>
+                        <td>
+                            {% if search.status == 'Concluído' %}
+                            <span class="badge badge-success">Concluído</span>
+                            {% elif search.status in ['Em Andamento', 'Na fila'] %}
+                            <span class="badge badge-warning">{{ search.status }}</span>
+                            {% else %}
+                            <span class="badge badge-danger" title="{{ search.status }}">Erro</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="primary-cell">{{ search.leads_count }}</span></td>
+                        <td style="text-align: right;"><a href="/leads/{{ search.id }}" class="btn btn-secondary btn-sm">Ver leads <span aria-hidden="true">→</span></a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></div>
+            <h3>Seu histórico está vazio</h3>
+            <p>Inicie uma busca para encontrar empresas e construir sua primeira lista de prospecção.</p>
+            <a href="/search" class="btn btn-sm">Criar primeira busca</a>
+        </div>
+        {% endif %}
     </form>
-</div>
+</article>
+{% endblock %}
 
+{% block scripts %}
+{% if searches %}
 <script>
-    function toggleAll(source) {
-        checkboxes = document.getElementsByName('search_ids');
-        for (var i = 0, n = checkboxes.length; i < n; i++) {
-            checkboxes[i].checked = source.checked;
-        }
-    }
+    const selectAll = document.getElementById('selectAll');
+    const rowChecks = [...document.querySelectorAll('.row-check')];
+    const deleteButton = document.getElementById('deleteButton');
+    const updateSelection = () => {
+        const selected = rowChecks.filter(item => item.checked).length;
+        deleteButton.disabled = selected === 0;
+        deleteButton.style.opacity = selected === 0 ? '.45' : '1';
+        selectAll.checked = selected === rowChecks.length;
+        selectAll.indeterminate = selected > 0 && selected < rowChecks.length;
+    };
+    selectAll.addEventListener('change', () => { rowChecks.forEach(item => item.checked = selectAll.checked); updateSelection(); });
+    rowChecks.forEach(item => item.addEventListener('change', updateSelection));
+    updateSelection();
+    {% if searches | selectattr('status', 'in', ['Na fila', 'Em Andamento']) | list %}
+    window.setTimeout(() => window.location.reload(), 5000);
+    {% endif %}
 </script>
+{% endif %}
 {% endblock %}

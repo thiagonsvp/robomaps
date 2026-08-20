@@ -1,175 +1,167 @@
-
-import time
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-from webdriver_manager.chrome import ChromeDriverManager
 import random
 import re
+import time
+from urllib.parse import quote_plus
+
+from selenium import webdriver
+from selenium.common.exceptions import TimeoutException
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
 
 class GoogleMapsScraper:
     def __init__(self, headless=False):
         self.driver = self._setup_driver(headless)
-        self.wait = WebDriverWait(self.driver, 10)
-        
+        self.wait = WebDriverWait(self.driver, 15)
+
     def _setup_driver(self, headless):
         options = Options()
         if headless:
-            options.add_argument("--headless")
+            options.add_argument("--headless=new")
             options.add_argument("--window-size=1920,1080")
             options.add_argument("--disable-gpu")
-            options.add_argument("--log-level=3")
             options.add_argument("--no-sandbox")
             options.add_argument("--disable-dev-shm-usage")
-            
         options.add_argument("--lang=pt-BR")
+        options.add_argument("--log-level=3")
+        options.add_argument("--disable-notifications")
         options.add_argument("--start-maximized")
-        service = Service(ChromeDriverManager().install())
-        return webdriver.Chrome(service=service, options=options)
+        return webdriver.Chrome(options=options)
 
     def search_business(self, query):
         try:
-            url = f"https://www.google.com/maps/search/{query}"
-            self.driver.get(url)
-            time.sleep(3) # Wait for initial load
+            self.driver.get(f"https://www.google.com/maps/search/{quote_plus(query)}?hl=pt-BR")
+            self.wait.until(
+                EC.any_of(
+                    EC.presence_of_element_located((By.CSS_SELECTOR, "div[role='feed']")),
+                    EC.presence_of_element_located((By.CSS_SELECTOR, "h1.DUwDvf")),
+                )
+            )
             return True
-        except Exception as e:
-            print(f"Erro ao buscar: {e}")
+        except TimeoutException:
             return False
 
-    def scroll_results(self, max_results=200):
-        """Scrolls the left panel to load more results with human-like behavior"""
+    def scroll_results(self, max_results=100):
         try:
-            # Wait for list to load
-            WebDriverWait(self.driver, 10).until(
+            feed = self.wait.until(
                 EC.presence_of_element_located((By.CSS_SELECTOR, "div[role='feed']"))
             )
-            
-            scrollable_div = self.driver.find_element(By.CSS_SELECTOR, "div[role='feed']")
-            
-            items_found = 0
-            last_count = 0
-            retries = 0
-            
-            while items_found < max_results:
-                # Find the last element in the list to scroll to it
-                items = self.driver.find_elements(By.CSS_SELECTOR, "div[role='article']")
-                current_count = len(items)
-                
-                if current_count > 0:
-                    last_item = items[-1]
-                    self.driver.execute_script("arguments[0].scrollIntoView(true);", last_item)
-                else:
-                    self.driver.execute_script("arguments[0].scrollTop = arguments[0].scrollHeight", scrollable_div)
-                
-                # Human-like delay
-                time.sleep(random.uniform(2, 4))
-                
-                # New count check
-                items = self.driver.find_elements(By.CSS_SELECTOR, "div[role='article']")
-                new_count = len(items)
-                
-                if new_count == last_count:
-                    retries += 1
-                    # Try scrolling up a bit and down again to trigger load
-                    self.driver.execute_script("arguments[0].scrollTop = arguments[0].scrollTop - 200;", scrollable_div)
-                    time.sleep(1)
-                    self.driver.execute_script("arguments[0].scrollTop = arguments[0].scrollHeight;", scrollable_div)
-                    time.sleep(2)
-                    
-                    if retries > 5:
-                        print("Fim da lista ou carregamento estagnado (limite do Google Maps atingido).")
-                        break
-                else:
-                    retries = 0
-                
-                last_count = new_count
-                items_found = new_count
-                print(f"Carregados: {items_found}/{max_results} ", end='\r')
-                
-                if items_found >= max_results:
-                    break
-                
-                # Check for "You've reached the end of the list" message if possible
-                # (omitted for simplicity, but scrolling up/down usually handles staling)
-            
-            print(f"\nTotal carregado: {items_found}")
+        except TimeoutException:
+            # Uma busca com resultado único pode abrir diretamente o estabelecimento.
             return True
-        except Exception as e:
-            print(f"Erro ao rolar resultados: {e}")
-            return False
 
-    def extract_data(self):
+        last_count = -1
+        stalled = 0
+        while True:
+            articles = self.driver.find_elements(By.CSS_SELECTOR, "div[role='article']")
+            count = len(articles)
+            if count >= max_results:
+                break
+            if count == last_count:
+                stalled += 1
+            else:
+                stalled = 0
+            if stalled >= 5:
+                break
+
+            self.driver.execute_script("arguments[0].scrollTop = arguments[0].scrollHeight", feed)
+            time.sleep(random.uniform(1.2, 2.0))
+            last_count = count
+        return True
+
+    def extract_data(self, max_results=None):
+        articles = self.driver.find_elements(By.CSS_SELECTOR, "div[role='article']")
+        total = min(len(articles), max_results) if max_results else len(articles)
+
+        # Resultado único sem lista lateral.
+        if total == 0 and self.driver.find_elements(By.CSS_SELECTOR, "h1.DUwDvf"):
+            return [self._extract_open_place()]
+
+        cards = []
+        for article in articles[:total]:
+            try:
+                maps_link = self._attribute(article, "a.hfpxzc, a[href*='/maps/place/']", "href")
+                if maps_link:
+                    cards.append({"maps_link": maps_link, "raw_text": article.text})
+            except Exception:
+                continue
+
         results = []
-        try:
-            # Locate all result items
-            # The structure for results list usually involves `div[role='article']` which are the cards
-            items = self.driver.find_elements(By.CSS_SELECTOR, "div[role='article']")
-            
-            print(f"Encontrados {len(items)} cards na lista.")
-            
-            for item in items:
-                data = {}
-                try:
-                    # Maps Link
-                    try:
-                        link_element = item.find_element(By.TAG_NAME, "a")
-                        data['maps_link'] = link_element.get_attribute("href")
-                    except:
-                        data['maps_link'] = ""
+        for card in cards:
+            try:
+                # Abrir a URL do cartão é mais estável que depender do evento de clique
+                # da interface dinâmica do Maps.
+                self.driver.get(card["maps_link"])
+                WebDriverWait(self.driver, 8).until(
+                    EC.presence_of_element_located((By.CSS_SELECTOR, "h1.DUwDvf"))
+                )
+                time.sleep(0.4)
+                data = self._extract_open_place()
+                data["raw_text"] = f"{card['raw_text']}\n{data['raw_text']}"
+                data["maps_link"] = card["maps_link"]
+                results.append(data)
+            except TimeoutException:
+                continue
+        return results
 
-                    # Name
-                    aria_label = item.get_attribute("aria-label")
-                    if aria_label:
-                        data['nome'] = aria_label
-                    else:
-                        lines = item.text.split('\n')
-                        data['nome'] = lines[0] if lines else "N/A"
-                            
-                    # Rating extraction (heuristic)
-                    # Often format: "4,5 (123) · Categoria"
-                    raw = item.text
-                    rating = "N/A"
-                    # Match pattern like 4,1 or 4.1 or 5,0
-                    rating_match = re.search(r'([3-5][.,]\d)', raw)
-                    if rating_match:
-                        rating = rating_match.group(1).replace(',', '.')
-                    data['rating'] = rating
+    def _extract_open_place(self):
+        name = self._text("h1.DUwDvf") or "N/A"
+        panel_text = self._text("div[role='main']")
+        rating_match = re.search(r"([0-5][.,]\d)", panel_text)
+        rating = rating_match.group(1).replace(",", ".") if rating_match else "N/A"
 
-                    # Site URL (heuristic)
-                    # Sometimes there's a specific link button
-                    data['site_url'] = ""
-                    try:
-                        all_links = item.find_elements(By.TAG_NAME, "a")
-                        for l in all_links:
-                            href = l.get_attribute("href")
-                            if href and "google.com" not in href and data['maps_link'] != href:
-                                data['site_url'] = href
-                                break
-                    except:
-                        pass
+        phone = self._data_item_value("button[data-item-id^='phone:tel:']", "phone:tel:")
+        if not phone:
+            phone = self._aria_value("button[data-item-id^='phone:tel:']", ("Telefone:", "Phone:"))
 
-                    data['raw_text'] = raw
-                    results.append(data)
-                except Exception as e:
-                    print(f"Erro ao processar item: {e}")
-                    
-            return results
-        except Exception as e:
-            print(f"Erro critical na extração: {e}")
-            return []
+        address = self._aria_value("button[data-item-id='address']", ("Endereço:", "Address:"))
+        site_url = self._attribute("a[data-item-id='authority']", None, "href")
+        maps_link = self.driver.current_url if "/maps/place/" in self.driver.current_url else ""
+
+        return {
+            "nome": name,
+            "rating": rating,
+            "phone": phone,
+            "address": address,
+            "maps_link": maps_link,
+            "site_url": site_url,
+            "raw_text": panel_text,
+        }
+
+    def _text(self, selector):
+        elements = self.driver.find_elements(By.CSS_SELECTOR, selector)
+        return elements[0].text.strip() if elements else ""
+
+    def _attribute(self, root_or_selector, selector, attribute):
+        if isinstance(root_or_selector, str):
+            elements = self.driver.find_elements(By.CSS_SELECTOR, root_or_selector)
+        else:
+            elements = root_or_selector.find_elements(By.CSS_SELECTOR, selector)
+        return (elements[0].get_attribute(attribute) or "").strip() if elements else ""
+
+    def _data_item_value(self, selector, prefix):
+        value = self._attribute(selector, None, "data-item-id")
+        return value.removeprefix(prefix).strip()
+
+    def _aria_value(self, selector, prefixes):
+        value = self._attribute(selector, None, "aria-label")
+        for prefix in prefixes:
+            if value.lower().startswith(prefix.lower()):
+                return value[len(prefix):].strip()
+        return value
 
     def close(self):
-        self.driver.quit()
+        if self.driver:
+            self.driver.quit()
+
 
 if __name__ == "__main__":
-    # Teste rápido
     scraper = GoogleMapsScraper()
-    scraper.search_business("Dentistas em São Paulo")
-    scraper.scroll_results(10)
-    data = scraper.extract_data()
-    print(data)
-    scraper.close()
+    try:
+        if scraper.search_business("Dentistas em São Paulo"):
+            scraper.scroll_results(10)
+            print(scraper.extract_data(10))
+    finally:
+        scraper.close()

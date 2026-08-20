@@ -1,20 +1,72 @@
 {% extends 'base.html' %}
+{% block title %}Nova busca • RoboMaps{% endblock %}
+
+{% block head %}
+<style>
+    .search-layout { display: grid; grid-template-columns: minmax(280px, .72fr) minmax(420px, 1fr); max-width: 1050px; gap: 18px; }
+    .search-intro { padding: 30px; position: relative; overflow: hidden; }
+    .search-intro::after { content: ""; position: absolute; width: 260px; height: 260px; right: -120px; bottom: -130px; border-radius: 50%; background: rgba(91,140,255,.12); filter: blur(4px); }
+    .search-visual { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 17px; color: #dbe7ff; background: linear-gradient(145deg, #6999ff, #3971f6); box-shadow: 0 14px 30px rgba(57,113,246,.28); }
+    .search-visual svg { width: 27px; height: 27px; }
+    .search-intro h2 { margin-top: 24px; font-size: 22px; line-height: 1.3; }
+    .search-intro > p { color: var(--muted); line-height: 1.7; }
+    .steps { display: grid; gap: 15px; margin-top: 28px; }
+    .step { display: flex; align-items: center; gap: 12px; color: #b9c7d6; font-size: 12px; }
+    .step-number { width: 25px; height: 25px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid rgba(91,140,255,.25); border-radius: 8px; color: var(--primary); background: var(--primary-soft); font-weight: 800; font-size: 10px; }
+    .search-form-card .card-body { padding: 30px; }
+    .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 4px; }
+    .privacy-note { color: #667b94; font-size: 11px; line-height: 1.5; }
+    @media (max-width: 900px) { .search-layout { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
 
 {% block content %}
-<h1>Nova Busca de Prospecção</h1>
+<section class="page-header">
+    <div><p class="eyebrow">Prospecção</p><h1>Nova busca</h1><p class="page-subtitle">Defina o público que deseja encontrar e deixe o robô organizar os contatos para você.</p></div>
+</section>
 
-<div class="card" style="max-width: 600px;">
-    <form action="/search" method="post">
-        <label for="city">Cidade / Região</label>
-        <input type="text" id="city" name="city" placeholder="Ex: Barra da Tijuca, RJ" required>
+<section class="search-layout">
+    <article class="card search-intro">
+        <div class="search-visual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></div>
+        <h2>Encontre empresas com potencial</h2>
+        <p>O RoboMaps pesquisa, valida celulares e organiza os dados automaticamente no seu banco local.</p>
+        <div class="steps">
+            <div class="step"><span class="step-number">01</span>Escolha a cidade e o segmento</div>
+            <div class="step"><span class="step-number">02</span>Aguarde a coleta em segundo plano</div>
+            <div class="step"><span class="step-number">03</span>Exporte os contatos encontrados</div>
+        </div>
+    </article>
 
-        <label for="niche">Nicho / Segmento</label>
-        <input type="text" id="niche" name="niche" placeholder="Ex: Clínicas de Estética" required>
-
-        <button type="submit" class="btn">🚀 Iniciar Robô</button>
-    </form>
-    <p style="margin-top: 10px; color: var(--text-muted); font-size: 0.9em;">
-        O robô rodará em segundo plano. Você será redirecionado para o histórico e poderá acompanhar o status.
-    </p>
-</div>
+    <article class="card search-form-card">
+        <div class="card-header"><div><h2>Parâmetros da coleta</h2><p>Use termos específicos para obter resultados melhores</p></div></div>
+        <div class="card-body">
+            {% if error %}<div class="alert-error">{{ error }}</div>{% endif %}
+            <form action="/search" method="post" class="form-grid">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="field">
+                    <label for="city">Cidade ou região</label>
+                    <input type="text" id="city" name="city" placeholder="Ex.: Campinas, SP" autocomplete="address-level2" required>
+                    <p class="field-hint">Você pode informar também um bairro ou região.</p>
+                </div>
+                <div class="field">
+                    <label for="niche">Nicho ou segmento</label>
+                    <input type="text" id="niche" name="niche" placeholder="Ex.: Clínicas de estética" required>
+                    <p class="field-hint">Quanto mais específico, mais relevante será a lista.</p>
+                </div>
+                <div class="field">
+                    <label for="limit">Limite de empresas</label>
+                    <input type="number" id="limit" name="limit" min="1" max="500" value="100" required>
+                    <p class="field-hint">Permitido entre 1 e 500 resultados por busca.</p>
+                </div>
+                <div class="form-actions">
+                    <span class="privacy-note">Os dados ficam somente<br>neste computador.</span>
+                    <button type="submit" class="btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4 4L19 6"/></svg>
+                        Iniciar coleta
+                    </button>
+                </div>
+            </form>
+        </div>
+    </article>
+</section>
 {% endblock %}

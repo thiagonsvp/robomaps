@@ -1,35 +1,42 @@
-import sqlite3
-import os
+"""Cria o banco local e atualiza bancos antigos com as colunas conhecidas."""
+
+from sqlalchemy import inspect, text
+
+from app import app
+from models import db
+
+
+LEAD_COLUMNS = {
+    "rating": "VARCHAR(20) NOT NULL DEFAULT 'N/A'",
+    "maps_link": "TEXT NOT NULL DEFAULT ''",
+    "site_url": "TEXT NOT NULL DEFAULT ''",
+    "insta_url": "TEXT NOT NULL DEFAULT ''",
+    "has_site": "VARCHAR(10) NOT NULL DEFAULT 'Não'",
+    "has_insta": "VARCHAR(10) NOT NULL DEFAULT 'Não'",
+}
+
 
 def migrate():
-    # Caminho absoluto para o banco de dados
-    db_path = os.path.join(os.getcwd(), 'instance', 'crm.db')
-    if not os.path.exists(db_path):
-        # Tenta no diretório atual se não estiver em instance (depende de onde o script roda)
-        db_path = 'crm_app/instance/crm.db'
-        if not os.path.exists(db_path):
-            db_path = 'crm.db'
+    with app.app_context():
+        db.create_all()
+        inspector = inspect(db.engine)
+        if "lead" not in inspector.get_table_names():
+            raise RuntimeError("A tabela lead não pôde ser criada.")
 
-    print(f"Migrando banco em: {db_path}")
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-    
-    columns_to_add = [
-        ('rating', 'TEXT'),
-        ('maps_link', 'TEXT'),
-        ('site_url', 'TEXT'),
-        ('insta_url', 'TEXT')
-    ]
-    
-    for col_name, col_type in columns_to_add:
-        try:
-            cursor.execute(f"ALTER TABLE lead ADD COLUMN {col_name} {col_type}")
-            print(f"Coluna '{col_name}' adicionada.")
-        except sqlite3.OperationalError:
-            print(f"Coluna '{col_name}' ja existe.")
-            
-    conn.commit()
-    conn.close()
+        existing = {column["name"] for column in inspector.get_columns("lead")}
+        added = []
+        with db.engine.begin() as connection:
+            for name, definition in LEAD_COLUMNS.items():
+                if name not in existing:
+                    connection.execute(text(f'ALTER TABLE lead ADD COLUMN "{name}" {definition}'))
+                    added.append(name)
+
+        if added:
+            print(f"Migração concluída. Colunas adicionadas: {', '.join(added)}")
+        else:
+            print("Banco atualizado; nenhuma migração pendente.")
+        print(f"Banco local: {db.engine.url.database}")
+
 
 if __name__ == "__main__":
     migrate()

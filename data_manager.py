@@ -2,6 +2,7 @@
 import pandas as pd
 import os
 from datetime import datetime
+from urllib.parse import quote
 
 class DataManager:
     def __init__(self, filename="leads_prospeccao.xlsx"):
@@ -28,11 +29,14 @@ class DataManager:
         
         # Prepare new data
         clean_new_data = []
+        known_names = set(df_current['Nome da Empresa'].dropna().astype(str).values)
         for item in new_data_list:
             # Basic deduplication by Name
-            if item['Nome da Empresa'] in df_current['Nome da Empresa'].values:
+            name = str(item['Nome da Empresa'])
+            if name in known_names:
                 continue
             clean_new_data.append(item)
+            known_names.add(name)
             
         if not clean_new_data:
             print("Nenhum dado novo para salvar.")
@@ -92,7 +96,7 @@ class DataManager:
             if phone_type == "Celular":
                 clean_phone = re.sub(r'[^0-9]', '', phone)
                 msg = f"Olá, vi que vocês trabalham com {segment} e notei oportunidades no digital. Podemos falar?"
-                wa_link = f"https://wa.me/55{clean_phone}?text={msg}"
+                wa_link = f"https://wa.me/55{clean_phone}?text={quote(msg)}"
             else:
                  # FILTER: Skip if not mobile
                  continue

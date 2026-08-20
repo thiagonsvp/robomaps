@@ -1,14 +1,7 @@
 @echo off
-echo Parando o servidor antigo...
-taskkill /F /IM python.exe /T
-timeout /t 2 >nul
-echo Servidor parado.
-echo.
-echo Iniciando nova versao...
-start "" "c:\Users\Windows\Documents\Robo_Maps\iniciar_silencioso.vbs"
-echo.
-echo ==========================================
-echo PRONTO! O sistema foi reiniciado.
-echo Pode voltar ao navegador e recarregar a pagina.
-echo ==========================================
-pause
+setlocal
+cd /d "%~dp0"
+echo Feche a instancia anterior do RoboMaps, se ela ainda estiver aberta.
+start "" wscript.exe "%~dp0iniciar_silencioso.vbs"
+echo RoboMaps iniciado em http://127.0.0.1:5000
+timeout /t 3 >nul
